@@ -207,3 +207,15 @@ test('fully deducted money still awaiting deposit retains scheduled reminder',()
  h.get('xs_deposit_now').checked=true;h.get('xs_deposited').value='3000';h.get('xs_deposited_on').value=h.get('xs_deducted_on').value;h.get('xs_receipt_no').value='R1';h.get('xs_deposited_to').value='Accounts';
  assert.equal(h.g.ExitUI.collect().follow_up_on,'');
 });
+
+test('Salary Hold closes deduction without collection, deposit or reminder',()=>{
+ const h=harness();h.get('exDate').value='2026-10-23';h.g.ExitUI.update(true);
+ h.get('xs_outcome').value='collected';h.g.ExitUI.choose();
+ h.get('xs_outcome').value='salary_hold';h.g.ExitUI.choose();
+ const s=h.g.ExitUI.collect();
+ assert.equal(M.outcomes[s.outcome],'Salary Hold');
+ assert.equal(s.reason,'salary_held');
+ assert.equal(s.deducted,0);assert.equal(s.deposited,0);
+ assert.equal(s.follow_up_on,'');assert.equal(h.get('xs_wrap_follow_up_on').hidden,true);
+ assert.deepEqual(M.balances(s),{outstanding:0,depositPending:0});
+});

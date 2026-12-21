@@ -2,7 +2,7 @@
 (function(root){
  'use strict';
  const reasons=Object.freeze({salary_paid:'Salary already withdrawn',insufficient_salary:'Insufficient salary balance',no_salary_due:'No salary payable',salary_held:'Entire salary held by institution',release_pending:'Held salary not released',payroll_pending:'Final salary calculation pending',special_waiver:'Waived by authorized recommendation',decision_pending:'Authority decision pending',disputed:'Deduction disputed',other:'Other (notes required)'});
- const outcomes=Object.freeze({collected:'Full deduction',partial:'Partial deduction',pending:'No deduction — reason required',waived:'Approved waiver — authorized decision',not_applicable:'Not applicable'});
+ const outcomes=Object.freeze({salary_hold:'Salary Hold',collected:'Full deduction',partial:'Partial deduction',pending:'No deduction — reason required',waived:'Approved waiver — authorized decision',not_applicable:'Not applicable'});
  function date(value){
   if(!/^\d{4}-\d{2}-\d{2}$/.test(value||'')) throw Error('A valid YYYY-MM-DD date is required.');
   const d=new Date(value+'T00:00:00Z');
@@ -28,7 +28,7 @@
  const cents=n=>Math.round(Number(n)*100);
  function balances(s){
   if(!s) return null;
-  return {outstanding:s.outcome==='waived'?0:(cents(s.expected)-cents(s.deducted))/100,depositPending:(cents(s.deducted)-cents(s.deposited))/100};
+  return {outstanding:['waived','salary_hold'].includes(s.outcome)?0:(cents(s.expected)-cents(s.deducted))/100,depositPending:(cents(s.deducted)-cents(s.deposited))/100};
  }
  function validate(input,join,exit,today){
   const t=tenure(join,exit);date(today);
@@ -42,7 +42,8 @@
   if(s.expected<=0||s.deducted>s.expected||s.deposited>s.deducted) throw Error('Expected must be positive; deposited ≤ deducted ≤ expected.');
   if(s.expected!==3000&&!s.notes) throw Error('Explain the adjusted expected amount in notes.');
   if(!outcomes[s.outcome]||s.outcome==='not_applicable') throw Error('Select a deduction decision.');
-  if(s.outcome==='collected'&&s.deducted!==s.expected||s.outcome==='partial'&&!(s.deducted>0&&s.deducted<s.expected)||['pending','waived'].includes(s.outcome)&&s.deducted!==0) throw Error('Outcome does not match the deducted amount.');
+  if(s.outcome==='collected'&&s.deducted!==s.expected||s.outcome==='partial'&&!(s.deducted>0&&s.deducted<s.expected)||['pending','waived','salary_hold'].includes(s.outcome)&&s.deducted!==0) throw Error('Outcome does not match the deducted amount.');
+  if(s.outcome==='salary_hold') Object.assign(s,{reason:'salary_held',approved_by:'',follow_up_on:''});
   if(s.deducted<s.expected&&!reasons[s.reason]) throw Error('Select a reason for missing or partial deduction.');
   if(s.reason==='other'&&!s.notes) throw Error('Other reason requires notes.');
   if(s.outcome==='waived'&&(!s.approved_by||!s.notes||s.reason!=='special_waiver')) throw Error('Waiver requires special waiver reason, authority and decision notes.');

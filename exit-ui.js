@@ -65,7 +65,7 @@
   <div id="xs_required" hidden></div>
   <div id="xs_override_wrap" class="field" hidden><label for="xs_override_reason">Tracking reason *</label><input id="xs_override_reason" maxlength="1000" oninput="ExitUI.update()" placeholder="Reason"></div>
   <div id="xs_decision_area" hidden>
-   <div class="field exit-decision-field"><label for="xs_outcome">Deduction status *</label><select id="xs_outcome" onchange="ExitUI.choose()"><option value="">— Select —</option><option value="collected">Fully deducted</option><option value="partial">Partly deducted</option><option value="pending">Awaiting deduction</option><option value="waived">Waived</option></select></div>
+   <div class="field exit-decision-field"><label for="xs_outcome">Deduction status *</label><select id="xs_outcome" onchange="ExitUI.choose()"><option value="">— Select —</option><option value="collected">Fully deducted</option><option value="partial">Partly deducted</option><option value="pending">Awaiting deduction</option><option value="waived">Waived</option><option value="salary_hold">Salary Hold</option></select></div>
    <div id="xs_detail" class="exit-conditional-details" hidden>
     <div class="form-grid">
      ${field('expected','Amount due (৳) *','number','3000')}
@@ -113,7 +113,7 @@
  function normalize(){
   const type=value('xs_outcome'),deposit=!!$('xs_deposit_now')?.checked;
   if(type==='collected')$('xs_deducted').value=value('xs_expected');
-  else if(type==='pending'||type==='waived')$('xs_deducted').value='0';
+  else if(['pending','waived','salary_hold'].includes(type))$('xs_deducted').value='0';
   if(!['collected','partial'].includes(type)||!deposit){$('xs_deposited').value='0';}
   if(type==='waived')$('xs_reason').value='';
  }
@@ -126,11 +126,11 @@
   const kind=raw.outcome;
   if(!kind||kind==='not_applicable')throw Error('Select a deduction decision to continue.');
   if(kind==='collected')raw.deducted=raw.expected;
-  if(kind==='pending'||kind==='waived'){raw.deducted='0';raw.deducted_on='';}
+  if(['pending','waived','salary_hold'].includes(kind)){raw.deducted='0';raw.deducted_on='';}
   if(kind==='waived')raw.reason='special_waiver';
   if(kind==='collected')raw.reason='';
   if(!['collected','partial'].includes(kind)||!$('xs_deposit_now')?.checked){raw.deposited='0';raw.deposited_on='';raw.receipt_no='';raw.deposited_to='';}
-  if(kind==='waived')raw.follow_up_on='';
+  if(kind==='salary_hold'||kind==='waived')raw.follow_up_on='';
   return M.validate(raw,d.join,d.exit,stamp());
  }
  function syncButton(reason){
@@ -183,7 +183,7 @@
    visible('xs_wrap_approved_by',waived);
    visible('xs_wrap_deposit_toggle',full||partial);
    visible('xs_deposit_group',(full||partial)&&!!$('xs_deposit_now').checked);
-   const needsFollowup=!waived&&(Number(value('xs_deducted'))<Number(value('xs_expected'))||Number(value('xs_deposited'))<Number(value('xs_deducted')));
+   const needsFollowup=outcome!=='salary_hold'&&!waived&&(Number(value('xs_deducted'))<Number(value('xs_expected'))||Number(value('xs_deposited'))<Number(value('xs_deducted')));
    visible('xs_wrap_follow_up_on',needsFollowup);visible('xs_wrap_follow_up_time',needsFollowup&&!!value('xs_follow_up_on'));
    const customAmount=Number(value('xs_expected'))!==3000;
    visible('xs_wrap_notes',waived||partial||pending||customAmount);
@@ -198,7 +198,7 @@
  function choose(){
   const type=value('xs_outcome');
   const old=editing?.settlement;
-  if(old&&Number(old.deposited)>0&&['pending','waived'].includes(type)){
+  if(old&&Number(old.deposited)>0&&['pending','waived','salary_hold'].includes(type)){
    $('xs_outcome').value=old.outcome;g.toast('Correct the recorded deposit before changing this status.','warning');return;
   }
   if($('xs_deducted'))$('xs_deducted').value=type==='collected'?value('xs_expected'):type==='partial'?(Number(value('xs_deducted'))<Number(value('xs_expected'))?value('xs_deducted'):''): '0';

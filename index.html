@@ -2816,45 +2816,37 @@ input:focus, select:focus, textarea:focus {
   text-transform: uppercase;
 }
 
-/* Executive KPI Strip */
-.psp-kpis {
+/* Compact parade summary and two A4 landscape pages */
+.psp-summary {
   display: flex;
+  justify-content: space-around;
   background: #f8fafc;
-  border-bottom: 1px solid #e2e8f0;
+  padding: 1.6mm 0;
+  font-size: 8pt;
+  border-bottom: 1px solid #cbd5e1;
 }
-.psp-kpi {
-  flex: 1;
-  text-align: center;
-  padding: 3mm 4mm;
-  border-right: 1px solid #e2e8f0;
+.psp-sheet { display: flow-root; width: 271mm; margin: 0 auto; }
+@media print {
+  .print-doc.parade-report { overflow: visible; break-inside: auto; }
+  .parade-report.landscape .psp-sheet { zoom: var(--parade-scale, 1); }
+  .parade-report:not(.landscape) .psp-sheet { width: 100%; }
 }
-.psp-kpi:last-child {
-  border-right: 0;
+.psp-page + .psp-page { break-before: page; page-break-before: always; }
+@media screen {
+  .psp-page + .psp-page { border-top: 8px solid #e2e8f0; }
 }
-.psp-kpi .k {
-  font-size: 6.6pt;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.7px;
-  color: #64748b;
+@media screen, print {
+  .psp-page .psp-head { padding: 2mm 4mm; }
+  .psp-page .psp-body { padding: 2mm 4mm; }
+  .psp-page .psp-foot { padding: 2mm 4mm; }
+  .psp-page .psp-sec { margin: 1mm 0; padding-bottom: 1mm; }
+  .parade-report .psp-page .psp-tbl { margin: 0; }
+  .parade-report .psp-page .psp-tbl tbody td { padding: 0.95mm 1mm; line-height: 1.15; }
+  .parade-report .psp-page .psp-tbl thead th { padding-block: 1mm; }
+  .parade-report .psp-page .psp-tbl tfoot tr.total td { padding-block: 1mm; }
+  .psp-page .psp-req .cell { padding: 1.5mm; }
+  .psp-page .psp-sign { margin-top: 3mm; }
 }
-.psp-kpi .v {
-  font-size: 13.5pt;
-  font-weight: 700;
-  letter-spacing: -0.4px;
-  color: #0f172a;
-  margin-top: 0.8mm;
-  font-variant-numeric: tabular-nums;
-  line-height: 1.1;
-}
-.psp-kpi .s {
-  font-size: 6.8pt;
-  color: #64748b;
-  margin-top: 0.8mm;
-}
-.psp-kpi.is-low .v { color: #b91c1c; }
-.psp-kpi.is-ok .v  { color: #0f172a; }
-.psp-kpi.is-extra .v { color: #1e293b; }
 
 /* Main report container */
 .psp-body {
@@ -15264,8 +15256,6 @@ async function printParade(){
   const totA   = rows.reduce(function(s,r){ return s + r.actualTotal; }, 0);
   const gap    = totA - totD;
   const fillPct = totD ? Math.round(totA * 100 / totD) : 0;
-  const shortN = rows.filter(function(r){ return r.actualTotal < r.demandTotal; }).length;
-  const overN  = rows.filter(function(r){ return r.actualTotal > r.demandTotal; }).length;
   const need   = {};
   K.forEach(function(d){
     need[d.key] = rows.reduce(function(s,r){
@@ -15273,7 +15263,7 @@ async function printParade(){
     }, 0);
   });
   const needTotal = K.reduce(function(s,d){ return s + need[d.key]; }, 0);
-  const totNeed = needTotal;
+
 
   function gapTxt(g){ return g < 0 ? '\u2212' + Math.abs(g) : (g > 0 ? '+' + g : '0'); }
   function gapCls(g){ return g < 0 ? 'low' : (g > 0 ? 'over' : 'ok'); }
@@ -15283,7 +15273,17 @@ async function printParade(){
     return '<span class="psp-fill-val ' + cls + '">' + pct + '%</span>';
   }
 
-  const __ph = `<div class="print-doc mrep m2 landscape">
+  // Reserve extra space on the second page for totals, deficits and contacts.
+  const split = Math.min(rows.length, Math.ceil(rows.length / 2) + 4);
+  const summary = `<div class="psp-summary">
+    <span>Active Projects: <b>${rows.length}</b></span>
+    <span>Total Authorized: <b>${totD}</b></span>
+    <span>Total Deployed: <b>${totA}</b></span>
+    <span>Gross Shortage: <b>${needTotal}</b></span>
+    <span>Fulfillment Rate: <b>${fillPct}%</b></span>
+  </div>`;
+  function page(pageRows, last) {
+    return `<section class="psp-page"><div class="psp-sheet">
     <div class="psp-head">
       <div class="psp-head-left">
         <div class="psp-org">${COMPANY.name} · Security Operations</div>
@@ -15296,39 +15296,12 @@ async function printParade(){
       </div>
     </div>
 
-    <div class="psp-kpis">
-      <div class="psp-kpi">
-        <div class="k">Active Projects</div>
-        <div class="v">${rows.length}</div>
-        <div class="s">Operations on-duty</div>
-      </div>
-      <div class="psp-kpi">
-        <div class="k">Total Demand</div>
-        <div class="v">${totD}</div>
-        <div class="s">Sanctioned strength</div>
-      </div>
-      <div class="psp-kpi">
-        <div class="k">Total Deployed</div>
-        <div class="v">${totA}</div>
-        <div class="s">Active manpower</div>
-      </div>
-      <div class="psp-kpi ${totNeed > 0 ? 'is-low' : 'is-ok'}">
-        <div class="k">Gross Shortage</div>
-        <div class="v">${totNeed > 0 ? '\u2212' + totNeed : '0'}</div>
-        <div class="s">${shortN} understaffed project${shortN === 1 ? '' : 's'}</div>
-      </div>
-      <div class="psp-kpi ${fillPct < 90 ? 'is-low' : 'is-ok'}">
-        <div class="k">Fulfillment Rate</div>
-        <div class="v">${fillPct}%</div>
-        <div class="s">${totA >= totD ? 'Target achieved' : 'Below target'}</div>
-      </div>
-    </div>
-
+    ${last ? "" : summary}
     <div class="psp-body">`
 
     +   '<div class="psp-sec">'
     +     '<span>1. Project-wise Sanctioned Demand &amp; Deployment</span>'
-    +     '<span class="sec-meta">Figures in persons · Dem: Authorized, Act: Active Deployed, &plusmn;: Variance</span>'
+    +     '<span class="sec-meta">Figures in persons · AUTH: Authorized, DEP: Deployed, &plusmn;: Variance</span>'
     +   '</div>'
     +   '<table class="psp-tbl">'
     +     '<thead>'
@@ -15349,7 +15322,7 @@ async function printParade(){
     +     '</tr>'
     +     '</thead>'
     +     '<tbody>'
-    +     rows.map(function(r, i){
+    +     pageRows.map(function(r, i){
           const g = r.actualTotal - r.demandTotal;
           return '<tr' + (i % 2 ? ' class="alt"' : '') + '>'
             + '<td>' + r.idx + '</td>'
@@ -15366,7 +15339,7 @@ async function printParade(){
             + '</tr>';
         }).join('')
     +     '</tbody>'
-    +     '<tfoot>'
+    + (last ? '<tfoot>'
     +     '<tr class="total">'
     +       '<td colspan="2">Total Strength</td>'
     +       K.map(function(d){
@@ -15379,8 +15352,9 @@ async function printParade(){
     +       '<td><span class="psp-gap ' + gapCls(gap) + '">' + gapTxt(gap) + '</span></td>'
     +       '<td>' + fillCell(totD, totA) + '</td>'
     +     '</tr>'
-    +     '</tfoot>'
+    +     '</tfoot>' : '')
     +   '</table>'
+    + (last ? ''
 
     +   '<div class="psp-sec">'
     +     '<span>2. Net Recruitment &amp; Deployment Deficit by Designation</span>'
@@ -15404,16 +15378,30 @@ async function printParade(){
     +     contact('Verified by', contacts?.verified, 'Security Manager')
     +   '</div>'
 
+    : '')
     + '</div>'
 
     + '<div class="psp-foot">'
     +   '<span>' + COMPANY.name + ' &mdash; Security Operations Division</span>'
-    +   '<span>Daily Parade State Report &bull; Director Level Submission</span>'
+    +   '<span>Daily Parade State Report &bull; Director Level Submission &bull; Page ' + (last ? 2 : 1) + ' of 2</span>'
     + '</div>'
 
-  + '</div>';
+    + '</div></section>';
+  }
+  openPrint('<div class="print-doc mrep m2 landscape parade-report">'
+    + page(rows.slice(0, split), false) + page(rows.slice(split), true) + '</div>');
 
-  openPrint(__ph);
+  // Measure at the printable A4 width, allowing for wrapped project names.
+  const report = document.querySelector('#printBody .parade-report');
+  if (report) {
+    const fit = () => {
+      const sheets = Array.from(report.querySelectorAll('.psp-sheet'));
+      const height = Math.max(...sheets.map(sheet => sheet.offsetHeight));
+      report.style.setProperty('--parade-scale', Math.min(1, (185 * 96 / 25.4) / height));
+    };
+    fit();
+    if (document.fonts) document.fonts.ready.then(fit);
+  }
 }
 /* English renderings of Bangla signatory names/designations (stored, user-editable via Settings) */
 function nameEnOf(bn){ return NAMES_BN_TO_EN[(bn||'').trim()] || bn || ''; }

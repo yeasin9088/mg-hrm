@@ -2803,19 +2803,6 @@ input:focus, select:focus, textarea:focus {
 .psp-head-right {
   text-align: right;
 }
-.psp-doc-badge {
-  display: inline-block;
-  font-size: 6.8pt;
-  font-weight: 700;
-  letter-spacing: 1px;
-  text-transform: uppercase;
-  color: #334155;
-  background: #f1f5f9;
-  border: 1px solid #cbd5e1;
-  padding: 1mm 2.8mm;
-  border-radius: 2px;
-  margin-bottom: 1.8mm;
-}
 .psp-gen-date {
   font-size: 7.4pt;
   color: #64748b;
@@ -2992,6 +2979,8 @@ input:focus, select:focus, textarea:focus {
 
 /* Subtle Totals Row */
 .psp-tbl tfoot tr.total td {
+  text-align: center;
+  padding-inline: 0;
   background: #f1f5f9;
   border-top: 1.5px solid #0f172a;
   border-bottom: 1.5px solid #0f172a;
@@ -3077,37 +3066,18 @@ input:focus, select:focus, textarea:focus {
   margin-top: 1mm;
 }
 
-/* Note Section - executive disclaimer */
-.psp-note {
-  margin-top: 3.5mm;
-  padding: 2.2mm 3.5mm;
-  border-left: 2px solid #64748b;
-  background: #f8fafc;
-  font-size: 7pt;
-  color: #475569;
-  line-height: 1.6;
-}
-.psp-note b {
-  color: #0f172a;
-  font-weight: 700;
-}
-
-/* Executive Signatures Section - Director level ready */
+/* Parade report contacts */
 .psp-sign {
   display: flex;
   gap: 12mm;
-  margin-top: 8mm;
+  margin-top: 4mm;
   padding: 0 4mm;
 }
 .psp-sign .s {
   flex: 1;
   text-align: center;
 }
-.psp-sign .s .line {
-  height: 0;
-  border-top: 1px solid #475569;
-  margin-bottom: 2mm;
-}
+.psp-sign .s strong { display: block; font-size: 8pt; color: #0f172a; }
 .psp-sign .s .role {
   font-size: 7.3pt;
   font-weight: 700;
@@ -3116,6 +3086,7 @@ input:focus, select:focus, textarea:focus {
   color: #0f172a;
 }
 .psp-sign .s .who {
+  line-height: 1.35;
   font-size: 6.8pt;
   color: #64748b;
   margin-top: 0.8mm;
@@ -3137,7 +3108,7 @@ input:focus, select:focus, textarea:focus {
   .psp { page-break-inside: auto; }
   .psp-tbl thead { display: table-header-group; }
   .psp-tbl tbody tr { page-break-inside: avoid; break-inside: avoid; }
-  .psp-req, .psp-sign, .psp-note { page-break-inside: avoid; break-inside: avoid; }
+  .psp-req, .psp-sign { page-break-inside: avoid; break-inside: avoid; }
 }
 
 /* ============ MEETING BOARD — MODERN UI (v3) ============ */
@@ -15275,7 +15246,20 @@ function fmtDateEnLong(v){
   return d.toLocaleDateString('en-GB',{day:'2-digit',month:'long',year:'numeric'});
 }
 
-function printParade(){
+async function printParade(){
+  let contacts = window.paradeContacts;
+  if (!contacts && window.sb) {
+    try {
+      const {data} = await window.sb.from('app_settings').select('setting_value').eq('setting_key','parade_contacts').maybeSingle();
+      contacts = data?.setting_value;
+    } catch (err) { console.warn('Parade contacts unavailable', err); }
+  }
+  function contact(role, person, title) {
+    return '<div class="s"><div class="role">' + role + '</div><div class="who">'
+      + (person?.name ? '<strong>' + escapeHtml(person.name) + '</strong>' : '')
+      + title + '<br>' + escapeHtml(COMPANY.name)
+      + (person?.phone ? '<br>Mobile: ' + escapeHtml(person.phone) : '') + '</div></div>';
+  }
   const rows   = computeParade();
   const K      = PS_DESIGS;
   const totD   = rows.reduce(function(s,r){ return s + r.demandTotal; }, 0);
@@ -15309,7 +15293,6 @@ function printParade(){
         <div class="psp-sub">Authorized strength vs. actual deployment summary across all active operational projects</div>
       </div>
       <div class="psp-head-right">
-        <div class="psp-doc-badge">Executive Copy</div>
         <div class="psp-gen-date">Date: <b>${fmtDateEnLong(todayISO())}</b></div>
         <div class="psp-gen-sys">MG Security HRM · Confidential</div>
       </div>
@@ -15387,7 +15370,7 @@ function printParade(){
     +     '</tbody>'
     +     '<tfoot>'
     +     '<tr class="total">'
-    +       '<td></td><td class="l">Total Strength</td>'
+    +       '<td colspan="2">Total Strength</td>'
     +       K.map(function(d){
             const dd = rows.reduce(function(s,r){ return s + (r.demand[d.key] || 0); }, 0);
             const aa = rows.reduce(function(s,r){ return s + (r.actual[d.key] || 0); }, 0);
@@ -15418,30 +15401,16 @@ function printParade(){
     +       '<div class="s">Total personnel needed</div></div>'
     +   '</div>'
 
-    +   '<div class="psp-note">'
-    +     '<b>Definitions:</b> <b>Dem</b> (Authorized Sanctioned Strength) &nbsp;&bull;&nbsp; '
-    +     '<b>Act</b> (Currently deployed active roster) &nbsp;&bull;&nbsp; '
-    +     '<b>&plusmn; Variance</b> (Act &minus; Dem; negative values indicate manpower shortfall) &nbsp;&bull;&nbsp; '
-    +     '<b>Fill Rate</b> (Deployed manpower as a percentage of authorized demand). '
-    +     'Closed and inactive projects are completely omitted from this report.'
-    +   '</div>'
-
     +   '<div class="psp-sign">'
-    +     '<div class="s"><div class="line"></div><div class="role">Prepared By</div>'
-    +       '<div class="who">HR &amp; Roster Executive</div></div>'
-    +     '<div class="s"><div class="line"></div><div class="role">Verified By</div>'
-    +       '<div class="who">Operations Manager</div></div>'
-    +     '<div class="s"><div class="line"></div><div class="role">Approved By</div>'
-    +       '<div class="who">Head of HR &amp; Admin</div></div>'
-    +     '<div class="s"><div class="line"></div><div class="role">Submitted To</div>'
-    +       '<div class="who">Director / Managing Director</div></div>'
+    +     contact('Prepared by', contacts?.prepared, 'Security Inspector')
+    +     contact('Verified by', contacts?.verified, 'Security Manager')
     +   '</div>'
 
     + '</div>'
 
     + '<div class="psp-foot">'
     +   '<span>' + COMPANY.name + ' &mdash; Security Operations Division</span>'
-    +   '<span>Daily Parade State Report &bull; Executive Copy &bull; Director Level Submission</span>'
+    +   '<span>Daily Parade State Report &bull; Director Level Submission</span>'
     + '</div>'
 
   + '</div>';
@@ -24138,6 +24107,7 @@ setInterval(()=>checkPendingToast(true), 180000);
     var n = 0;
     Object.keys(d).forEach(function (k) {
       if (k === 'appSettings' && d[k]) {
+        window.paradeContacts = d[k].find(function(s) { return s.setting_key === 'parade_contacts'; })?.setting_value;
         var profile = d[k].find(function(s) { return s.setting_key === 'company_profile'; });
         if (profile && profile.setting_value) {
           if (typeof window.COMPANY === 'object') {

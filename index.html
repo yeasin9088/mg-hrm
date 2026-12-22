@@ -6061,6 +6061,42 @@ function toggleVerifyTick(rid){
 window.toggleVerifyTick = toggleVerifyTick;
 window.mtToggleVerifyTick = toggleVerifyTick;
 
+async function loadRejoinHistory(e, baseCount){
+  const panel = document.getElementById('emp-rejoins');
+  const count = document.getElementById('emp-history-count');
+  const empty = document.getElementById('emp-history-empty');
+  if (!panel || !count) return;
+  const local = e.EmploymentHistory || [];
+  let rows = [], failed = false;
+  try {
+    if (!window.sb || !e.id) throw Error('Unavailable');
+    const result = await window.sb.from('employee_reactivations')
+      .select('id,previous_join_date,previous_exit_date,previous_project,new_join_date,new_project')
+      .eq('employee_sys_id',e.id).order('new_join_date',{ascending:false}).order('id',{ascending:false});
+    if (result.error) throw result.error;
+    rows = result.data || [];
+  } catch (_) { failed = true; }
+  if (document.getElementById('emp-rejoins') !== panel) return;
+  const day = d => d ? fmtDateLong(d) : '—';
+  const events = rows.map(r => ({
+    from:r.previous_project, start:r.previous_join_date, end:r.previous_exit_date,
+    to:r.new_project, date:r.new_join_date
+  }));
+  local.forEach((h,i) => {
+    const next = local[i+1];
+    const date = next ? next.joinDate : e.JoinDate;
+    if (!events.some(r => day(r.date) === day(date) && r.from === h.project))
+      events.push({from:h.project,start:h.joinDate,end:h.exitDate,date,to:next ? next.project : e.ProjectName});
+  });
+  count.textContent = failed ? (baseCount + events.length ? num(baseCount + events.length)+'+' : '—') : num(baseCount + events.length);
+  if (empty) empty.hidden = failed || events.length > 0;
+  panel.innerHTML = (failed ? '<p class="small-mute">Rejoining history unavailable. Reopen profile to retry.</p>' : '') +
+    (events.length ? '<div class="timeline">'+events.map(r =>
+      '<div class="tl-item success"><div class="tl-dot"></div><h5>Re-joined</h5><div class="date">'+
+      escapeHtml(day(r.date))+'</div><p>'+escapeHtml((r.from || '—')+' → '+(r.to || '—'))+
+      '</p><p>Previous joining: '+escapeHtml(day(r.start))+' · Exit: '+escapeHtml(day(r.end))+'</p></div>'
+    ).join('')+'</div>' : '');
+}
 function openEmpDetail(recordId){
   const e = findEmp(recordId);
   if(!e) return;
@@ -6106,7 +6142,7 @@ function openEmpDetail(recordId){
       <div class="tab active" onclick="switchTab('empTabs','info')">${'Personal'}</div>
       <div class="tab" onclick="switchTab('empTabs','job')">${'Job'}</div>
       <div class="tab" onclick="switchTab('empTabs','docs')">${'Documents'}</div>
-      <div class="tab" onclick="switchTab('empTabs','history')">${'History'} <span class="chip">${num(empTransfers.length+empDisc.length+empCareer.length+empExits.length+empLeaves.length)}</span></div>
+      <div class="tab" onclick="switchTab('empTabs','history')">${'History'} <span class="chip" id="emp-history-count">…</span></div>
     </div>
 
     <div id="tab-info" class="tab-panel active">
@@ -6165,8 +6201,8 @@ function openEmpDetail(recordId){
     </div>
 
     <div id="tab-history" class="tab-panel">
-      ${(e.EmploymentHistory&&e.EmploymentHistory.length) ? `<h4 style="font-size:13px;margin:4px 0 10px">${'↻ Employment spells (join → exit → re-join)'}</h4><div class="timeline">${employmentSpellsHTML(e)}</div><div class="divider"></div>` : ''}
-      ${(empTransfers.length||empDisc.length||empCareer.length||empExits.length||empLeaves.length||(e.EmploymentHistory&&e.EmploymentHistory.length)) ? `
+      <div id="emp-rejoins">Loading rejoining history…</div>
+      ${(empTransfers.length||empDisc.length||empCareer.length||empExits.length||empLeaves.length) ? `
         ${(empTransfers.length||empDisc.length||empCareer.length||empExits.length||empLeaves.length)?`<div class="timeline">
           ${[
             ...empTransfers.map(x=>({date:x.TransferDate,type:'transfer',title:'Transfer',detail:`${x.CurrentProject||''} → ${x.NewProject||''}`})),
@@ -6183,10 +6219,11 @@ function openEmpDetail(recordId){
             </div>
           `).join('')}
         </div>` : ''}
-      ` : `<p class="small-mute" style="text-align:center;padding:40px">${'No history yet'}</p>`}
+      ` : `<p id="emp-history-empty" hidden class="small-mute" style="text-align:center;padding:40px">${'No history yet'}</p>`}
     </div>
   `;
   openModal(escapeHtml(e.FullName), html);
+  loadRejoinHistory(e, empTransfers.length+empDisc.length+empCareer.length+empExits.length+empLeaves.length);
 }
 function row(label,val,wide=false){
   if(!val) return '';

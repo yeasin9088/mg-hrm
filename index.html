@@ -2890,6 +2890,7 @@ input:focus, select:focus, textarea:focus {
   font-size: 7.8pt;
   color: #1e293b;
 }
+.mrep.m2 .psp-tbl thead th { text-align: center; padding-inline: 0.5mm; }
 .psp-tbl thead th {
   font-weight: 700;
   font-size: 6.7pt;
@@ -2897,7 +2898,7 @@ input:focus, select:focus, textarea:focus {
   letter-spacing: 0.5px;
   color: #475569;
   background: #f8fafc;
-  padding: 1.8mm 1.4mm;
+  padding: 1.8mm 0.5mm;
   text-align: center;
   border-top: 1px solid #cbd5e1;
   border-bottom: 1px solid #94a3b8;
@@ -2921,10 +2922,6 @@ input:focus, select:focus, textarea:focus {
   background: #f1f5f9;
   color: #0f172a;
   font-weight: 700;
-}
-.psp-tbl thead th.l {
-  text-align: left;
-  padding-left: 2.5mm;
 }
 
 .psp-tbl tbody td {
@@ -15337,17 +15334,17 @@ async function printParade(){
     +     '<thead>'
     +     '<tr>'
     +       '<th rowspan="2" style="width:3.2%">#</th>'
-    +       '<th rowspan="2" class="l" style="width:23%">Project Name</th>'
+    +       '<th rowspan="2" style="width:23%">Project Name</th>'
     +       K.map(function(d){ return '<th colspan="2" class="grp grp-start">' + d.label + '</th>'; }).join('')
     +       '<th colspan="3" class="grp tot grp-start">Consolidated</th>'
     +       '<th rowspan="2" style="width:6.5%">Fill</th>'
     +     '</tr>'
     +     '<tr>'
     +       K.map(function(){
-            return '<th class="grp-start">Dem</th><th>Act</th>';
+            return '<th class="grp-start" title="Authorized">AUTH</th><th title="Actual">ACT</th>';
           }).join('')
-    +       '<th class="tot grp-start">Dem</th>'
-    +       '<th class="tot">Act</th>'
+    +       '<th class="tot grp-start" title="Authorized">AUTH</th>'
+    +       '<th class="tot" title="Actual">ACT</th>'
     +       '<th class="tot">&plusmn;</th>'
     +     '</tr>'
     +     '</thead>'
